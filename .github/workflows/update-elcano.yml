@@ -16,6 +16,8 @@ jobs:
         run: |
           mkdir -p data
           curl -fL --retry 3 \
+  -H "User-Agent: Mozilla/5.0" \
+  -H "Accept: application/json,text/plain,*/*" \
             "https://k51qzi5uqu5di462t7j4vu4akwfhvtjhy88qbupktvoacqfqe9uforjvhyi4wr.ipns.inbrowser.link/hashes.json" \
             -o data/elcano.json
           python -m json.tool data/elcano.json > /dev/null
