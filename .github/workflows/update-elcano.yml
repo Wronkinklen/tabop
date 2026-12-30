@@ -35,7 +35,7 @@ jobs:
           )
 
           if not matches:
-              raise SystemExit("No se encontró un CID IPFS en la respuesta")
+              raise SystemExit("No se encontró el CID IPFS")
 
           print(matches[0].decode("ascii"))
           PY
@@ -44,17 +44,21 @@ jobs:
           echo "CID encontrado: $CID"
           echo "CID=$CID" >> "$GITHUB_ENV"
 
-      - name: Descargar JSON de ElCano
+      - name: Descargar JSON desde pasarela alternativa
         shell: bash
         run: |
           set -euo pipefail
+
           mkdir -p data
 
-          curl -fsSL --retry 3 \
-            "https://dweb.link/ipfs/${CID}" \
+          echo "Probando pasarela 4EVERLAND..."
+
+          curl -fL --connect-timeout 20 --max-time 90 \
+            --retry 2 \
+            "https://4everland.io/ipfs/${CID}" \
             -o data/elcano.json
 
-          echo "Validando contenido..."
+          echo "Validando JSON..."
 
           python - <<'PY'
           import json
@@ -65,10 +69,10 @@ jobs:
           channels = data.get("hashes")
 
           if not isinstance(channels, list) or not channels:
-              raise SystemExit("No se encontraron canales")
+              raise SystemExit("No se encontraron canales válidos")
 
-          print("Canales encontrados:", len(channels))
-          print("Fecha:", data.get("generated", "No indicada"))
+          print("CANALES ENCONTRADOS:", len(channels))
+          print("FECHA:", data.get("generated", "No indicada"))
           PY
 
       - name: Guardar JSON actualizado
