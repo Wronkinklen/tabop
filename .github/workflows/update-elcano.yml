@@ -14,48 +14,47 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Resolver IPNS y descargar JSON
+      - name: Resolver IPNS y extraer CID
         shell: bash
         run: |
           set -euo pipefail
 
           IPNS="k51qzi5uqu5di462t7j4vu4akwfhvtjhy88qbupktvoacqfqe9uforjvhyi4wr"
 
-          echo "Resolviendo nombre IPNS..."
-
           curl -fsSL --retry 3 \
             "https://delegated-ipfs.dev/routing/v1/ipns/${IPNS}" \
-            -o resolution.json
+            -o resolution.bin
 
-          echo "Respuesta de resolución:"
-          cat resolution.json
+          CID=$(python - <<'PY'
+          import re
 
-          PATH_IPFS=$(python - <<'PY'
-          import json
+          raw = open("resolution.bin", "rb").read()
+          matches = re.findall(
+              rb"/ipfs/(Qm[a-zA-Z0-9]{44}|bafy[a-zA-Z0-9]+)",
+              raw
+          )
 
-          with open("resolution.json", encoding="utf-8") as f:
-              data = json.load(f)
+          if not matches:
+              raise SystemExit("No se encontró un CID IPFS en la respuesta")
 
-          path = data.get("Path") or data.get("path")
-
-          if not path or not path.startswith("/ipfs/"):
-              raise SystemExit("No se ha encontrado una ruta IPFS válida")
-
-          print(path)
+          print(matches[0].decode("ascii"))
           PY
           )
 
-          echo "Contenido IPFS: $PATH_IPFS"
+          echo "CID encontrado: $CID"
+          echo "CID=$CID" >> "$GITHUB_ENV"
 
+      - name: Descargar JSON de ElCano
+        shell: bash
+        run: |
+          set -euo pipefail
           mkdir -p data
 
-          echo "Descargando JSON..."
-
           curl -fsSL --retry 3 \
-            "https://ipfs.io${PATH_IPFS}/hashes.json" \
+            "https://dweb.link/ipfs/${CID}" \
             -o data/elcano.json
 
-          echo "Validando JSON..."
+          echo "Validando contenido..."
 
           python - <<'PY'
           import json
@@ -66,7 +65,7 @@ jobs:
           channels = data.get("hashes")
 
           if not isinstance(channels, list) or not channels:
-              raise SystemExit("El JSON no contiene canales válidos")
+              raise SystemExit("No se encontraron canales")
 
           print("Canales encontrados:", len(channels))
           print("Fecha:", data.get("generated", "No indicada"))
