@@ -11,22 +11,28 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
+
     steps:
       - name: Descargar JSON de ElCano
         run: |
           mkdir -p data
-          curl -fL --retry 3 \
-  -H "User-Agent: Mozilla/5.0" \
-  -H "Accept: application/json,text/plain,*/*"\
-            "https://k51qzi5uqu5di462t7j4vu4akwfhvtjhy88qbupktvoacqfqe9uforjvhyi4wr.ipns.inbrowser.link/hashes.json" \
-            -o data/elcano.json
+
+          curl -L --retry 3 \
+            -A "Mozilla/5.0" \
+            -H "Accept: application/json,text/plain,*/*" \
+            -o data/elcano.json \
+            -w "\nHTTP_STATUS=%{http_code}\n" \
+            "https://k51qzi5uqu5di462t7j4vu4akwfhvtjhy88qbupktvoacqfqe9uforjvhyi4wr.ipns.inbrowser.link/hashes.json"
+
           python -m json.tool data/elcano.json > /dev/null
 
       - name: Guardar JSON actualizado
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add data/elcano.json
+
           if ! git diff --cached --quiet; then
             git commit -m "Actualizar datos de ElCano"
             git push
