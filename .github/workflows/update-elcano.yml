@@ -14,24 +14,63 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Descargar JSON de ElCano
+      - name: Resolver IPNS y descargar JSON
+        shell: bash
         run: |
+          set -euo pipefail
+
+          IPNS="k51qzi5uqu5di462t7j4vu4akwfhvtjhy88qbupktvoacqfqe9uforjvhyi4wr"
+
+          echo "Resolviendo nombre IPNS..."
+
+          curl -fsSL --retry 3 \
+            "https://delegated-ipfs.dev/routing/v1/ipns/${IPNS}" \
+            -o resolution.json
+
+          echo "Respuesta de resolución:"
+          cat resolution.json
+
+          PATH_IPFS=$(python - <<'PY'
+          import json
+
+          with open("resolution.json", encoding="utf-8") as f:
+              data = json.load(f)
+
+          path = data.get("Path") or data.get("path")
+
+          if not path or not path.startswith("/ipfs/"):
+              raise SystemExit("No se ha encontrado una ruta IPFS válida")
+
+          print(path)
+          PY
+          )
+
+          echo "Contenido IPFS: $PATH_IPFS"
+
           mkdir -p data
 
-          curl -L --retry 3 \
-            -A "Mozilla/5.0" \
-            -H "Accept: application/json,text/plain,*/*" \
-            -o data/elcano.json \
-            -w "\nHTTP_STATUS=%{http_code}\nCONTENT_TYPE=%{content_type}\n" \
-            "https://k51qzi5uqu5di462t7j4vu4akwfhvtjhy88qbupktvoacqfqe9uforjvhyi4wr.ipns.inbrowser.link/hashes.json"
+          echo "Descargando JSON..."
 
-          echo "PRIMEROS 500 CARACTERES:"
-          head -c 500 data/elcano.json
-          echo
+          curl -fsSL --retry 3 \
+            "https://ipfs.io${PATH_IPFS}/hashes.json" \
+            -o data/elcano.json
 
-      - name: Validar JSON
-        run: |
-          python -m json.tool data/elcano.json > /dev/null
+          echo "Validando JSON..."
+
+          python - <<'PY'
+          import json
+
+          with open("data/elcano.json", encoding="utf-8") as f:
+              data = json.load(f)
+
+          channels = data.get("hashes")
+
+          if not isinstance(channels, list) or not channels:
+              raise SystemExit("El JSON no contiene canales válidos")
+
+          print("Canales encontrados:", len(channels))
+          print("Fecha:", data.get("generated", "No indicada"))
+          PY
 
       - name: Guardar JSON actualizado
         run: |
@@ -43,4 +82,6 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "Actualizar datos de ElCano"
             git push
+          else
+            echo "El JSON no ha cambiado."
           fi
