@@ -1,3 +1,4 @@
+
 name: Actualizar ElCano
 
 on:
@@ -21,9 +22,15 @@ jobs:
             -A "Mozilla/5.0" \
             -H "Accept: application/json,text/plain,*/*" \
             -o data/elcano.json \
-            -w "\nHTTP_STATUS=%{http_code}\n" \
+            -w "\nHTTP_STATUS=%{http_code}\nCONTENT_TYPE=%{content_type}\n" \
             "https://k51qzi5uqu5di462t7j4vu4akwfhvtjhy88qbupktvoacqfqe9uforjvhyi4wr.ipns.inbrowser.link/hashes.json"
 
+          echo "PRIMEROS 500 CARACTERES:"
+          head -c 500 data/elcano.json
+          echo
+
+      - name: Validar JSON
+        run: |
           python -m json.tool data/elcano.json > /dev/null
 
       - name: Guardar JSON actualizado
